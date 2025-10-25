@@ -1,0 +1,156 @@
+<table class="table table-hover table-bordered align-middle">
+  <thead>
+    <tr>
+      <% if (showMemberCols) { %>
+        <th style="min-width:160px">สมาชิก</th>
+        <th style="min-width:120px">ประเภท</th>
+        <th style="min-width:160px">รหัส</th>
+      <% } %>
+      <th>อุปกรณ์</th>
+      <th class="text-end" style="min-width:90px">จำนวน</th>
+      <th style="min-width:120px">ยืมเมื่อ</th>
+      <th style="min-width:120px">คืนเมื่อ</th>
+      <th style="min-width:260px">สถานะ</th>
+    </tr>
+  </thead>
+  <tbody>
+    <% if (!rows || !rows.length) { %>
+      <tr>
+        <td colspan="<%= showMemberCols ? 8 : 5 %>" class="text-center text-muted">ไม่มีข้อมูล</td>
+      </tr>
+    <% } else { %>
+      <% rows.forEach(r => { %>
+        <% 
+          // ===== คำนวณค่าที่ใช้แสดงต่อแถว (ตั้งชื่อไม่ชนกัน) =====
+          const bd = r.borrow_date ? new Date(r.borrow_date) : null;
+          const diffDaysCalc = bd ? Math.floor((Date.now() - bd.getTime()) / 86400000) : 0;
+          const d = Number.isFinite(Number(r.days_overdue)) ? Number(r.days_overdue) : diffDaysCalc;
+          const returned = !!r.return_date;
+
+          const rowKey = `row-${r.id}`;
+
+          // 👇 เปลี่ยนชื่อ promised → promisedDate / promisedStr
+          const promisedDate = r.promised_return_date ? new Date(r.promised_return_date) : null;
+          const promisedStr  = promisedDate ? promisedDate.toLocaleDateString('th-TH') : null;
+        %>
+        <tr>
+          <% if (showMemberCols) { %>
+            <td class="fw-semibold"><i class="bi bi-person me-1"></i> <%= r.full_name || '-' %></td>
+            <td>
+              <% if (r.member_type === 'student') { %>
+                <span class="badge rounded-pill bg-success-subtle text-success-emphasis border border-success-subtle px-2 py-1">นักศึกษา</span>
+              <% } else { %>
+                <span class="badge rounded-pill bg-danger-subtle text-danger-emphasis border border-danger-subtle px-2 py-1">ภายนอก</span>
+              <% } %>
+            </td>
+            <td class="font-monospace">
+              <%= r.member_type === 'student' ? (r.student_id || '-') : (r.citizen_id || '-') %>
+            </td>
+          <% } %>
+
+          <td><i class="bi bi-clipboard-check me-1 text-success"></i><%= r.item_name %></td>
+          <td class="text-end"><%= r.qty %></td>
+          <td><%= r.borrow_date ? new Date(r.borrow_date).toLocaleDateString('th-TH') : '-' %></td>
+
+          <!-- คืนเมื่อ -->
+          <td>
+            <% if (returned) { %>
+              <%= new Date(r.return_date).toLocaleDateString('th-TH') %>
+            <% } else { %>
+              –
+            <% } %>
+          </td>
+
+          <!-- สถานะ -->
+          <td>
+            <div id="<%= rowKey %>">
+              <% if (returned) { %>
+                <span class="text-success">
+                  <i class="bi bi-check2-circle me-1"></i>
+                  คืนเมื่อ <%= new Date(r.return_date).toLocaleDateString('th-TH') %>
+                </span>
+
+              <% } else if (r.escalated_at) { %>
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                  <span class="badge text-bg-dark">ส่งถึงคณะแล้ว</span>
+                  <small class="text-muted">บันทึก <%= new Date(r.escalated_at).toLocaleDateString('th-TH') %></small>
+                </div>
+
+              <% } else if (promisedDate) { %>
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                  <span class="badge text-bg-info">นัดคืน <%= promisedStr %></span>
+                  <% if (user && (user.role === 'staff' || user.role === 'admin')) { %>
+                    <a class="btn btn-sm btn-outline-primary"
+                    href="/return?member=<%= encodeURIComponent(r.user_id) %>">รับคืน</a>
+                  <% } %>
+                </div>
+                <div class="small text-muted mt-1"> เหลือคืน <%= Number(r.remaining_qty ?? Math.max((r.qty||0)-(r.returned_qty||0),0)) %> ชิ้น</div>
+
+              <% } else if (r.notified_ever && d < 7) { %>
+                <span class="badge text-bg-success"><i class="bi bi-check2 me-1"></i> แจ้งแล้ว</span>
+
+              <% } else if (d >= 7) { %>
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                  <span class="badge text-bg-danger">เกินกำหนด <%= d %> วัน</span>
+                  <% if (user && (user.role === 'staff' || user.role === 'admin')) { %>
+                    <a class="btn btn-sm btn-outline-secondary"
+                       href="/reports/overdue/print?tx=<%= r.id %>" target="_blank" rel="noopener">
+                      <i class="bi bi-printer"></i> พิมพ์เอกสารส่งคณะ
+                    </a>
+                  <% } %>
+                </div>
+                <div class="small text-muted"> เหลือคืน <%= Number(r.remaining_qty ?? Math.max((r.qty||0)-(r.returned_qty||0),0)) %> ชิ้น</div>
+              <% } else if (d >= 2) { %>
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                  <span class="badge text-bg-warning text-dark">ล่าช้า <%= d %> วัน</span>
+                  <% if (user && (user.role === 'staff' || user.role === 'admin')) { %>
+                    <button class="btn btn-sm btn-outline-danger"
+                            onclick="sendOverdueStudent('<%= r.id %>','<%= rowKey %>', this)">
+                      <i class="bi bi-bell"></i> แจ้งนักศึกษา
+                    </button>
+                  <% } %>
+                </div>
+                <div class="small text-muted">เหลือคืน <%= Number(r.remaining_qty ?? Math.max((r.qty||0)-(r.returned_qty||0),0)) %> ชิ้น</div>
+              <% } else { %>
+                <span class="badge text-bg-secondary">ยังไม่คืน (ผ่านมา <%= d %> วัน)</span>
+                <div class="small text-muted">เหลือคืน <%= Number(r.remaining_qty ?? Math.max((r.qty||0)-(r.returned_qty||0),0)) %> ชิ้น</div>
+              <% } %>
+            </div>
+          </td>
+        </tr>
+      <% }) %>
+    <% } %>
+  </tbody>
+</table>
+
+<script>
+  // แจ้งนักศึกษา → หลังสำเร็จแทนด้วย badge "แจ้งแล้ว"
+  async function sendOverdueStudent(txId, rowElId, btn){
+    const host = document.getElementById(rowElId);
+    const old  = btn ? btn.innerHTML : '';
+    if (btn) { btn.disabled = true; btn.innerHTML = 'กำลังส่ง...'; }
+    try{
+      const res  = await fetch('/api/notifications/overdue/student', {
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ tx_id: txId })
+      });
+      const data = await res.json().catch(()=>({}));
+      if(res.status === 409){
+        if (host){
+          host.innerHTML =
+            '<span class="badge text-bg-success"><i class="bi bi-check2 me-1"></i> แจ้งแล้ว</span>';
+        }
+        return;
+      }
+      if(!res.ok) throw new Error(data?.error || ('HTTP '+res.status));
+      if (host){
+        host.innerHTML =
+          '<span class="badge text-bg-success"><i class="bi bi-check2 me-1"></i> แจ้งแล้ว</span>';
+      }
+    }catch(e){
+      alert('ส่งไม่สำเร็จ: '+(e.message||e));
+      if (btn){ btn.disabled=false; btn.innerHTML = old; }
+    }
+  }
+</script>

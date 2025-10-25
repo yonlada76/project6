@@ -1,0 +1,232 @@
+<!--รายการอุปกรณ์-->
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <title>รายการอุปกรณ์ | เจ้าหน้าที่</title>
+  <%- include('partials/head') %>
+  <style>
+    body{font-family:'Prompt',sans-serif;background:#f3f4f6}
+    .wrap{max-width:900px;margin:28px auto;background:#fff;border-radius:16px;box-shadow:0 4px 12px rgba(0,0,0,.08);padding:22px}
+
+    /* ปุ่มลบ/แก้ไข/สลับ อยู่บรรทัดเดียว */
+    .actions{white-space:nowrap}
+    .actions form{display:inline-block}
+    .actions form,.actions button{margin-left:.25rem}
+
+    /* KPIs + ค้นหา */
+    .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:8px 0 16px}
+    .kpi{background:#f8fafc;border:1px solid #e5e7eb;border-radius:12px;padding:12px 14px}
+    .kpi .v{font-weight:700;font-size:1.25rem}
+    .searchbar{max-width:260px}
+
+    /* ตาราง */
+    .sticky-head thead th{position:sticky;top:0;background:#fff;z-index:5}
+    .table tbody tr:hover{background:#fafafa}
+
+    /* สีตัวเลข */
+    .num{font-variant-numeric:tabular-nums}
+    .ok{color:#16a34a}
+    .low{color:#d97706}
+    .out{color:#dc2626}
+    .badge-soft{border:1px solid #e5e7eb;background:#fff}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h3 class="m-0">รายการอุปกรณ์</h3>
+      <div class="d-flex gap-2">
+        <a class="btn btn-outline-secondary" href="/staff-home">หน้าเจ้าหน้าที่</a>
+        <a class="btn btn-primary" href="/staff/inventory/new">+ เพิ่มอุปกรณ์</a>
+      </div>
+    </div>
+
+    <% if (success === 'created') { %>
+      <div class="alert alert-success">เพิ่มอุปกรณ์เรียบร้อย</div>
+    <% } else if (success === 'archived') { %>
+      <div class="alert alert-success">เก็บอุปกรณ์เข้าคลัง (ปิดใช้งานแทนการลบ) เรียบร้อย</div>
+    <% } else if (success === 'updated') { %>
+      <div class="alert alert-success">อัปเดตข้อมูลเรียบร้อย</div>
+    <% } else if (success === 'deleted') { %>
+      <div class="alert alert-success">ลบอุปกรณ์แล้ว</div>
+    <% } else if (success === 'dup') { %>
+      <div class="alert alert-warning">มีชื่ออุปกรณ์นี้อยู่แล้ว</div>
+    <% } else if (success === 'fk') { %>
+      <div class="alert alert-warning">ลบไม่ได้: มีประวัติการยืมอ้างถึงอุปกรณ์นี้</div>
+    <% } else if (success === 'toggled') { %>
+      <div class="alert alert-success">เปลี่ยนสถานะเรียบร้อย</div>
+    <% } else if (success === 'notfound') { %>
+      <div class="alert alert-warning">ไม่พบรายการ</div>
+    <% } else if (success === 'stock_underflow') { %>
+      <div class="alert alert-warning">สต็อกที่บันทึกน้อยกว่ายอดคงค้าง ไม่สามารถอัปเดตได้</div>
+    <% } else if (error) { %>
+      <div class="alert alert-danger"><%= error %></div>
+    <% } %>
+
+    <% /* ==== KPI รวมยอด ==== */ %>
+    <%
+      let sumStock=0,sumOut=0,sumAvail=0;
+      (items||[]).forEach(x=>{
+        sumStock += Number(x.physical_stock||0);
+        sumOut   += Number(x.outstanding_in_use||0);
+        sumAvail += Number(x.available_for_new_borrow||0);
+      });
+    %>
+    <div class="kpis">
+      <div class="kpi">
+        <div class="text-muted">สต็อกรวม</div>
+        <div class="v num"><%= sumStock %></div>
+      </div>
+      <div class="kpi">
+        <div class="text-muted">กำลังถูกยืมค้าง</div>
+        <div class="v num"><%= sumOut %></div>
+      </div>
+      <div class="kpi">
+        <div class="text-muted">คงเหลือให้ยืม</div>
+        <div class="v num"><%= sumAvail %></div>
+      </div>
+      <div class="ms-auto">
+        <input id="q" class="form-control searchbar" placeholder="ค้นหาชื่ออุปกรณ์…">
+      </div>
+    </div>
+
+    <div class="table-responsive">
+      <table class="table align-middle sticky-head">
+        <thead class="table-light">
+          <tr>
+            <th style="width:35%">ชื่ออุปกรณ์</th>
+            <th class="text-center" style="width:12%">สต็อก</th>
+            <th class="text-center" style="width:15%">กำลังถูกยืมค้าง</th>
+            <th class="text-center" style="width:15%">คงเหลือให้ยืม</th>
+            <th class="text-center" style="width:8%">สถานะ</th>
+            <th class="text-end" style="width:15%">จัดการ</th>
+          </tr>
+        </thead>
+        <tbody id="invBody">
+          <% if (!items || !items.length) { %>
+            <tr><td colspan="6" class="text-center text-muted p-4">ยังไม่มีอุปกรณ์</td></tr>
+          <% } else { %>
+            <% items.forEach(function(it){
+                 const avail = Number(it.available_for_new_borrow||0);
+                 const out   = Number(it.outstanding_in_use||0);
+                 const clsAvail = avail === 0 ? 'out' : (avail <= 2 ? 'low' : 'ok');
+            %>
+              <tr data-name="<%= it.item_name.toLowerCase() %>">
+                <td>
+                  <div class="fw-semibold"><%= it.item_name %></div>
+                  <div class="small text-muted">
+                    สต็อกจริง <span class="num"><%= it.physical_stock %></span> •
+                    ค้าง <span class="num"><%= out %></span>
+                  </div>
+                </td>
+
+                <!-- สต็อกจริงในคลัง -->
+                <td class="text-center num"><strong><%= it.physical_stock %></strong></td>
+
+                <!-- ยอดที่กำลังถูกยืมค้าง -->
+                <td class="text-center num <%= out>0?'low':'' %>"><%= out %></td>
+
+                <!-- คงเหลือให้ยืม -->
+                <td class="text-center num">
+                  <span class="fw-bold <%= clsAvail %>"><%= avail %></span>
+                  <% if (avail===0) { %>
+                    <span class="badge badge-soft ms-1">หมด</span>
+                  <% } else if (avail<=2) { %>
+                    <span class="badge text-bg-warning ms-1">ใกล้หมด</span>
+                  <% } %>
+                </td>
+
+                <!-- สถานะใช้งาน/ปิด -->
+                <td class="text-center">
+                  <span class="badge <%= it.active ? 'text-bg-success' : 'text-bg-secondary' %>">
+                    <%= it.active ? 'ใช้งาน' : 'ปิด' %>
+                  </span>
+                </td>
+
+                <td class="text-end actions">
+                  <form class="d-inline" method="post" action="/staff/inventory/toggle/<%= it.id %>">
+                    <button type="submit" class="btn btn-sm <%= it.active ? 'btn-outline-warning' : 'btn-outline-success' %>">
+                      <%= it.active ? 'ปิดใช้งาน' : 'เปิดใช้งาน' %>
+                    </button>
+                  </form>
+
+                  <button type="button" class="btn btn-sm btn-outline-dark"
+                          data-bs-toggle="modal"
+                          data-bs-target="#edit-<%= it.id %>">แก้ไข</button>
+
+                  <form class="d-inline delete-form" method="post"
+                        action="/staff/inventory/<%= it.id %>/delete"
+                        data-name="<%= it.item_name %>">
+                    <button type="submit" class="btn btn-sm btn-outline-danger">ลบ</button>
+                  </form>
+                </td>
+              </tr>
+            <% }) %>
+          <% } %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Modal แก้ไข -->
+  <% if (items && items.length) { %>
+    <% items.forEach(function(it){ %>
+      <div class="modal fade" id="edit-<%= it.id %>" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+          <div class="modal-content">
+            <form method="post" action="/staff/inventory/<%= it.id %>/edit">
+              <div class="modal-header">
+                <h5 class="modal-title">แก้ไขอุปกรณ์</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+              </div>
+              <div class="modal-body">
+                <div class="mb-3">
+                  <label class="form-label">ชื่ออุปกรณ์</label>
+                  <input type="text" name="name" class="form-control" required value="<%= it.item_name %>">
+                </div>
+                <div class="mb-3">
+                  <label class="form-label">สต็อก</label>
+                  <!-- ใช้ค่าจาก view: physical_stock -->
+                  <input type="number" name="stock" class="form-control" min="0" step="1" required value="<%= it.physical_stock %>">
+                </div>
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" id="active-<%= it.id %>" name="active" <%= it.active ? 'checked' : '' %>>
+                  <label class="form-check-label" for="active-<%= it.id %>">เปิดใช้งาน</label>
+                </div>
+              </div>
+              <div class="modal-footer">
+                <button class="btn btn-secondary" type="button" data-bs-dismiss="modal">ยกเลิก</button>
+                <button class="btn btn-primary" type="submit">บันทึก</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    <% }) %>
+  <% } %>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    // ค้นหาแบบ live ตามชื่ออุปกรณ์
+    const q = document.getElementById('q');
+    const body = document.getElementById('invBody');
+    if (q && body) {
+      q.addEventListener('input', () => {
+        const k = q.value.trim().toLowerCase();
+        body.querySelectorAll('tr[data-name]').forEach(tr => {
+          tr.style.display = tr.dataset.name.includes(k) ? '' : 'none';
+        });
+      });
+    }
+
+    // ยืนยันก่อนลบ
+    document.querySelectorAll('.delete-form').forEach(f=>{
+      f.addEventListener('submit', (e)=>{
+        const name = f.getAttribute('data-name') || 'รายการนี้';
+        if(!confirm(`ยืนยันลบ "${name}" ?`)) e.preventDefault();
+      });
+    });
+  </script>
+  <%- include('partials/footer') %>
+</body>
+</html>

@@ -1,0 +1,108 @@
+<%- include('partials/head') %>
+
+<h3 class="mb-3">รายการค้างคืนทั้งหมด</h3>
+
+<table class="table table-bordered table-hover align-middle">
+  <thead>
+    <tr class="table-light">
+      <th>สมาชิก</th>
+      <th>อุปกรณ์</th>
+      <th class="text-end">ยืม</th>
+      <th class="text-end">คืนแล้ว</th>
+      <th class="text-end">คงค้าง</th>
+      <th>ยืมเมื่อ</th>
+      <th style="min-width: 160px;">นัดคืน</th>
+    </tr>
+  </thead>
+  <tbody>
+    <% if (!rows || !rows.length) { %>
+      <tr>
+        <td colspan="8" class="text-center text-muted">ไม่มีคงค้าง</td>
+      </tr>
+    <% } else { %>
+      <% rows.forEach(r => { 
+           const borrowDate = r.borrow_date ? new Date(r.borrow_date) : null;
+           const promised   = r.promised_return_date ? new Date(r.promised_return_date) : null;
+           const promisedVal= promised ? promised.toISOString().slice(0,10) : '';
+      %>
+        <tr>
+          <td>
+            <div class="fw-semibold"><%= r.full_name || r.user_id %></div>
+            <div class="text-muted small"><code><%= r.user_id %></code></div>
+          </td>
+          <td><%= r.item_name %></td>
+          <td class="text-end"><%= r.borrowed_qty %></td>
+          <td class="text-end"><%= r.returned_qty %></td>
+          <td class="text-end fw-bold"><%= r.outstanding_qty %></td>
+          <td><%= borrowDate ? borrowDate.toISOString().slice(0,10) : '-' %></td>
+
+          <!-- นัดคืน -->
+          <td>
+            <div class="d-flex gap-2">
+              <input type="date"
+                     class="form-control form-control-sm"
+                     id="date-<%= r.tx_id %>"
+                     value="<%= promisedVal %>" />
+              <button class="btn btn-sm btn-outline-success"
+              onclick="savePromise('<%= r.tx_id %>', '<%= r.user_id %>')">
+              บันทึก
+              </button>
+
+            </div>
+            <div class="small text-muted mt-1" id="msg-<%= r.tx_id %>">
+              <% if (promisedVal) { %>บันทึกไว้: <%= promisedVal %><% } %>
+            </div>
+          </td>
+        </tr>
+      <% }) %>
+    <% } %>
+  </tbody>
+</table>
+
+<script>
+  async function savePromise(txId, userId){
+    const inp = document.getElementById('date-' + txId);
+    const msg = document.getElementById('msg-' + txId);
+    const val = (inp?.value || '').trim();
+    if (!val){
+      if (confirm('ลบวันนัดคืนของรายการนี้ใช่ไหม?')){
+        return doSave(txId, null, msg, userId);
+      }
+      return;
+    }
+    await doSave(txId, val, msg, userId);
+  }
+
+  async function doSave(txId, dateVal, msgEl, userId){
+    try{
+      const res = await fetch('/staff/outstanding/promise', {
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ tx_id: txId, date: dateVal })
+      });
+      const data = await res.json().catch(()=>({}));
+      if(!res.ok) throw new Error(data?.error || ('HTTP ' + res.status));
+
+      // อัปเดตข้อความชั่วคราว (ถ้าต้องการ)
+      if (msgEl){
+        msgEl.textContent = dateVal ? ('บันทึกไว้: ' + dateVal) : 'ลบวันนัดคืนแล้ว';
+        msgEl.classList.remove('text-danger');
+        msgEl.classList.add('text-muted');
+      }
+
+      // ✅ เสร็จแล้วเด้งไป "ประวัติ (เจ้าหน้าที่)" ของคนนั้น
+      if (userId){
+        window.location.href = '/staff/history?member=' + encodeURIComponent(userId);
+      }
+    }catch(e){
+      if (msgEl){
+        msgEl.textContent = 'บันทึกไม่สำเร็จ: ' + (e.message || e);
+        msgEl.classList.remove('text-muted');
+        msgEl.classList.add('text-danger');
+      } else {
+        alert('บันทึกไม่สำเร็จ: ' + (e.message || e));
+      }
+    }
+  }
+</script>
+<%- include('partials/footer') %>

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <title>เข้าสู่ระบบเจ้าหน้าที่</title>
+  <%- include('partials/head') %>
+  <script>
+    if ('serviceWorker' in navigator)
+      navigator.serviceWorker.register('/public/service-worker.js');
+  </script>
+  <style>
+    body {
+      font-family: 'Prompt', sans-serif;
+      background-color: #f5f6f7;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+    }
+    .login-card {
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.05);
+      width: 100%;
+      max-width: 420px;
+      padding: 32px 28px;
+    }
+    .login-card h3 {
+      font-weight: 600;
+      text-align: center;
+      margin-bottom: 20px;
+      color: #222;
+    }
+    .form-control {
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 1rem;
+    }
+    .btn-primary {
+      border-radius: 8px;
+      padding: 10px 0;
+      font-weight: 500;
+      background-color: #198754;
+      border: none;
+    }
+    .btn-primary:hover {
+      background-color: #157347;
+    }
+    .footer-text {
+      text-align: center;
+      margin-top: 20px;
+      font-size: 0.9rem;
+      color: #6c757d;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="login-card">
+    <h3>เข้าสู่ระบบเจ้าหน้าที่</h3>
+
+    <% if (typeof error !== 'undefined' && error) { %>
+      <div class="alert alert-danger"><%= error %></div>
+    <% } %>
+
+    <form method="post" action="/staff-login" class="vstack gap-3">
+      <input class="form-control" type="email" name="email" placeholder="อีเมลเจ้าหน้าที่" required>
+      <button class="btn btn-primary w-100" type="submit">เข้าสู่ระบบ</button>
+    </form>
+
+    <div class="footer-text">
+      © 2025 Sports & Fitness Center<br>
+      มหาวิทยาลัยเทคโนโลยีราชมงคลกรุงเทพ
+    </div>
+  </div>
+
+  <%- include('partials/footer') %>
+</body>
+</html>

@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <title>ประวัติของฉัน</title>
+  <%- include('../partials/head') %>
+</head>
+<body class="bg-light">
+<div class="container py-4">
+
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h3 class="mb-0">ประวัติของฉัน</h3>
+    <a href="/student-home" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-arrow-left"></i> กลับ
+    </a>
+  </div>
+
+  <!-- 🟡 ส่วนของคงค้าง -->
+<% if (outRows && outRows.length) { %>
+  <div class="alert alert-warning">
+    ⚠️ คุณมีรายการคงค้าง <strong><%= outRows.length %></strong> รายการ
+  </div>
+
+  <style>
+    /* จัดระยะ/ความกว้างคอลัมน์ให้ไม่เบียดกัน */
+    .outstanding-table th, .outstanding-table td { padding-left:12px; padding-right:12px; }
+    /* จัดกลางคอลัมน์ตัวเลข */
+    .outstanding-table td.col-num, .outstanding-table th.col-num { text-align:center; }
+    /* เน้นคอลัมน์คงค้าง */
+    .outstanding-table td.col-out { font-weight:600; }
+  </style>
+
+  <div class="card mb-3 p-3 border-warning-subtle">
+    <h5 class="mb-3 text-warning">
+      <i class="bi bi-exclamation-triangle me-1"></i> รายการที่ยังไม่คืน
+    </h5>
+    <div class="table-responsive">
+      <table class="table table-sm align-middle outstanding-table">
+        <colgroup>
+          <col>                         <!-- อุปกรณ์ -->
+          <col style="width:110px">     <!-- จำนวนยืม -->
+          <col style="width:110px">     <!-- คืนแล้ว -->
+          <col style="width:120px">     <!-- คงค้าง -->
+          <col style="width:140px">     <!-- ยืมเมื่อ -->
+        </colgroup>
+        <thead>
+          <tr>
+            <th>อุปกรณ์</th>
+            <th class="col-num">จำนวนยืม</th>
+            <th class="col-num">คืนแล้ว</th>
+            <th class="col-num">คงค้าง</th>
+            <th>ยืมเมื่อ</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% outRows.forEach(o => { %>
+            <tr>
+              <td><%= o.item_name %></td>
+              <td class="col-num"><%= o.borrowed_qty %></td>
+              <td class="col-num"><%= o.returned_qty %></td>
+              <td class="col-num col-out text-danger"><%= o.outstanding_qty %></td>
+              <td><%= new Date(o.borrow_date).toISOString().slice(0,10) %></td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+<% } %>
+
+  <!-- 🔚 จบส่วนของคงค้าง -->
+
+  <div class="card mb-3 p-3">
+    <h5 class="mb-3"><i class="bi bi-box-seam me-1"></i> ยืม–คืน</h5>
+    <%- include('_table_borrow', { rows: borrowRows, showMemberCols: false, staffActions: false }) %>
+  </div>
+
+  <div class="card p-3">
+    <h5 class="mb-3"><i class="bi bi-activity me-1"></i> ฟิตเนส</h5>
+    <%- include('_table_fitness', { rows: fitnessRows, showMemberCols: false }) %>
+  </div>
+
+</div>
+<%- include('../partials/footer') %>
+</body>
+</html>

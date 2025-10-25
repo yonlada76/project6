@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <title>จัดการผู้ใช้ (Admin)</title>
+  <%- include('../partials/head') %>
+  <style>
+    .wrap{max-width:1100px;margin:24px auto}
+    .card{background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:16px;margin-bottom:16px}
+    .mono{font-family: ui-monospace, SFMono-Regular, Menlo, monospace}
+    .chip{display:inline-block;padding:2px 8px;border-radius:999px;background:#f1f5f9;font-size:12px}
+    .table td, .table th{vertical-align:middle}
+  </style>
+</head>
+<body>
+<div class="container wrap">
+  <h1 class="mb-2">👤 จัดการผู้ใช้</h1>
+
+  <% if (ok) { %>
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+      <strong>สำเร็จ:</strong> <%= ok %>
+      <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+  <% } %>
+  <% if (err) { %>
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+      <strong>ไม่สำเร็จ:</strong> <%= err %>
+      <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+  <% } %>
+
+  <div class="card">
+    <h5 class="mb-3">สร้าง Staff/Admin แบบด่วน</h5>
+    <form class="row g-2" method="post" action="/admin/users/create" id="formCreate">
+      <div class="col-md-4">
+        <label class="form-label">ชื่อ-นามสกุล</label>
+        <input name="full_name" class="form-control" placeholder="เช่น Somchai Jaidee" required>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label">อีเมล</label>
+        <input name="email" class="form-control" type="email" placeholder="name@example.com" required>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label">บทบาท</label>
+        <select name="role" class="form-select">
+          <option value="staff">staff</option>
+          <option value="admin">admin</option>
+        </select>
+      </div>
+      <div class="col-md-1 d-grid">
+        <label class="form-label d-none d-md-block">&nbsp;</label>
+        <button class="btn btn-primary" id="btnCreate">สร้าง</button>
+      </div>
+    </form>
+    <div class="text-muted mt-2 small">* ระบบนี้ยังไม่ใช้รหัสผ่านสำหรับ Staff/Admin: เข้าผ่านหน้า login เฉพาะด้วยอีเมลตามสิทธิ์</div>
+  </div>
+
+  <div class="card">
+    <h5 class="mb-3">รายชื่อผู้ใช้ล่าสุด</h5>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle">
+        <thead>
+          <tr>
+            <th style="width:180px">สร้างเมื่อ</th>
+            <th>ชื่อ</th>
+            <th>อีเมล</th>
+            <th>member_type</th>
+            <th>role</th>
+            <th class="text-end" style="width:340px">จัดการ</th>
+          </tr>
+        </thead>
+        <tbody>
+        <% if (!users || !users.length) { %>
+          <tr><td colspan="6" class="text-center text-muted">— ไม่มีข้อมูล —</td></tr>
+        <% } else { %>
+          <% users.forEach(u => { const currentRole = (u.role || u.member_type); %>
+            <tr>
+              <td class="text-muted"><%= new Date(u.created_at).toLocaleString('th-TH') %></td>
+              <td><%= u.full_name %></td>
+              <td class="mono"><%= u.email %></td>
+              <td><span class="chip"><%= u.member_type || '-' %></span></td>
+              <td>
+                <span class="chip" style="background:#e9ecef"><%= u.role || '-' %></span>
+              </td>
+              <td class="text-end">
+                <!-- เปลี่ยนบทบาท -->
+                <form class="d-inline-flex gap-2 align-items-center formRole" method="post" action="/admin/users/<%= u.id %>/role">
+                  <select name="role" class="form-select form-select-sm" style="width:160px">
+                    <% roles.forEach(r => { %>
+                      <option value="<%= r.name %>" <%= (r.name===currentRole ? 'selected' : '') %>><%= r.name %></option>
+                    <% }) %>
+                  </select>
+                  <button class="btn btn-sm btn-outline-primary btnRole">เปลี่ยนสิทธิ์</button>
+                </form>
+                <!-- ลบ -->
+                <form class="d-inline" method="post" action="/admin/users/<%= u.id %>/delete" onsubmit="return confirm('ลบผู้ใช้นี้?')">
+                  <button class="btn btn-sm btn-outline-danger">ลบ</button>
+                </form>
+              </td>
+            </tr>
+          <% }) %>
+        <% } %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ป้องกันการกดซ้ำ และโชว์สถานะขณะส่งฟอร์ม
+  document.querySelectorAll('.formRole').forEach(f => {
+    f.addEventListener('submit', (e) => {
+      const btn = f.querySelector('.btnRole');
+      btn.disabled = true;
+      btn.textContent = 'กำลังอัปเดต...';
+    });
+  });
+  const formCreate = document.getElementById('formCreate');
+  if (formCreate) {
+    formCreate.addEventListener('submit', () => {
+      const btn = document.getElementById('btnCreate');
+      if (btn){ btn.disabled = true; btn.textContent = 'กำลังสร้าง...'; }
+    });
+  }
+</script>
+
+<%- include('../partials/footer') %>
+</body>
+</html>

@@ -1,0 +1,53 @@
+<!-- เพิ่มอุปกรณ์ -->
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <title>เพิ่มอุปกรณ์</title>
+  <%- include('partials/head') %>
+</head>
+<body class="bg-light" style="font-family:'Prompt',sans-serif">
+  <div class="container" style="max-width:560px">
+    <div class="card mt-4">
+      <div class="card-body">
+        <h4 class="mb-3">เพิ่มอุปกรณ์</h4>
+
+        <% if (error) { %>
+          <div class="alert alert-danger"><%= error %></div>
+        <% } %>
+        <% if (success) { %>
+          <div class="alert alert-success"><%= success %></div>
+        <% } %>
+
+        <form method="post" action="/staff/inventory/new">
+          <div class="mb-3">
+            <label class="form-label">ชื่ออุปกรณ์</label>
+            <input type="text"
+                   name="name"
+                   class="form-control"
+                   required
+                   value="<%= (form && form.name) ? form.name : '' %>">
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label">สต็อกเริ่มต้น</label>
+            <input type="number"
+                   name="stock"
+                   class="form-control"
+                   min="0"
+                   step="1"
+                   required
+                   value="<%= (form && typeof form.stock !== 'undefined') ? form.stock : '' %>">
+          </div>
+
+          <div class="d-flex gap-2">
+            <a class="btn btn-outline-secondary" href="/staff/inventory">กลับ</a>
+            <button type="submit" class="btn btn-primary">บันทึก</button>
+          </div>
+        </form>
+
+      </div>
+    </div>
+  </div>
+  <%- include('partials/footer') %>
+</body>
+</html>
